@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from google import genai
 from google.genai import types
 
-GEMINI_API_KEY = "AQ.Ab8RN6KmYDcTkEkaJT5yWBWCf2veGuVCjY8zqAxnglO5PUtY-w"
+GEMINI_API_KEY = ""
 MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"]
 CACHE_FILE = Path(__file__).parent / "cache.json"
 TTL = 6 * 3600  # 같은 조건은 6시간 동안 저장된 결과 재사용
