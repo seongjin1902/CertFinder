@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IT 자격증·지원금 찾기</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--fg:#14202b;--mut:#5b6b7a;--line:#d9e0e6;--ac:#0b6e8a}
+@media (prefers-color-scheme:dark){:root{--bg:#0f171e;--card:#17222b;--fg:#e6edf2;--mut:#9aabb9;--line:#2a3945;--ac:#5cc3de}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,'Noto Sans KR',sans-serif;padding:20px 16px 48px}
+main{max-width:960px;margin:0 auto;display:grid;gap:16px}
+h1{margin:0;font-size:1.5rem}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{font-size:.8rem;color:var(--mut);display:grid;gap:3px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);min-width:0}
+button.go{background:var(--ac);color:#fff;border-color:var(--ac);cursor:pointer}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:4px}
+.card h3{margin:0;font-size:1.05rem}
+.tag{font-size:.75rem;border:1px solid var(--ac);color:var(--ac);border-radius:4px;padding:0 6px;margin-right:4px}
+.mut{color:var(--mut);font-size:.88rem}
+a{color:var(--ac)}
+</style></head><body><main>
+<div><h1>IT 자격증·지원금 찾기</h1><div class="mut">Gemini가 검색할 때마다 최신 공식 정보를 확인합니다.</div></div>
+
+<section class="box" id="upc"><h2 style="margin:0 0 8px;font-size:1.05rem">자격증 다가오는 일정 (검색 없이 표시)</h2><div id="upcList" style="display:grid;gap:6px"></div><div class="mut" id="upcNote" style="margin-top:8px"></div></section>
+
+<form class="box" id="f" style="display:grid;gap:10px">
+<label>검색어<input id="query" placeholder="예: 정보보안, 클라우드, 국비지원, 내일배움카드"></label>
+<div class="grid">
+<label>종류<select id="kind"><option>전체</option><option>자격증</option><option>정부지원</option></select></label>
+<label>분야<select id="category"><option>전체</option><option>보안</option><option>네트워크·방화벽</option><option>시스템·리눅스</option><option>클라우드</option><option>데이터·DB</option><option>개발</option></select></label>
+<label>만 나이<input id="age" type="number" min="1" max="100" placeholder="예: 28"></label>
+<label>지역<select id="region"><option value="">전국/무관</option><option>서울</option><option>경기</option><option>인천</option><option>부산</option><option>대구</option><option>대전</option><option>광주</option><option>울산</option><option>세종</option><option>강원</option><option>충북</option><option>충남</option><option>전북</option><option>전남</option><option>경북</option><option>경남</option><option>제주</option></select></label>
+<label>신분<select id="status"><option value="">무관</option><option>구직자(미취업)</option><option>재직자</option><option>대학생</option><option>청년</option><option>소상공인·창업자</option></select></label>
+<label>소득<select id="income"><option value="">무관</option><option>기준 중위소득 100% 이하</option><option>기준 중위소득 150% 이하</option></select></label>
+</div>
+<label style="display:flex;gap:6px;align-items:center;font-size:.9rem;color:var(--fg)"><input id="only_open" type="checkbox" checked style="padding:0"> 마감된 항목 제외</label>
+<div style="display:flex;gap:8px"><button class="go" type="submit">검색</button><button type="button" id="re">새로 검색(캐시 무시)</button></div>
+</form>
+
+<div id="msg" class="mut"></div><div id="out" style="display:grid;gap:12px"></div><div id="src" class="box mut" hidden></div>
+</main><script>
+function siteLink(u){
+  try{
+    const o=new URL(u).origin;
+    return `<a href="${esc(o)}" target="_blank" rel="noopener">공식 사이트 열기</a> · `;
+  }catch(e){return ''}
+}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ids=['query','kind','category','age','region','status','income'];
+try{const s=JSON.parse(localStorage.getItem('cf')||'{}');ids.forEach(i=>{if(s[i]!=null)$(i).value=s[i]})}catch(e){}
+
+async function run(refresh){
+  const body={refresh,only_open:$('only_open').checked};
+  ids.forEach(i=>body[i]=$(i).value);
+  body.age=body.age?+body.age:null;
+  try{localStorage.setItem('cf',JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}
+  $('msg').textContent='검색 중입니다. 10~30초 걸릴 수 있어요...';$('out').innerHTML='';$('src').hidden=true;
+  try{
+    const r=await fetch('/search',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();
+    if(d.error){$('msg').textContent=d.error;return}
+    $('msg').textContent=d.items.length?`${d.items.length}건 ${d.cached?'(저장된 결과, 6시간 이내)':'(방금 검색)'}`:'조건에 맞는 결과가 없습니다. 조건을 줄여 보세요.';
+    if(d.warning){$('msg').textContent+=' ⚠ '+d.warning}
+    $('out').innerHTML=d.items.map(i=>`<div class="card"><h3>${esc(i.name)}</h3>
+      <div><span class="tag">${esc(i.kind)}</span><span class="tag">${esc(i.category)}</span><span class="tag">${esc(i.status)}</span></div>
+      <div class="mut">주관 ${esc(i.organizer)}</div><div>일정 ${esc(i.schedule)}</div>
+      <div>대상 ${esc(i.eligibility)}</div><div>${esc(i.benefit)}</div>
+      ${i.note?`<div class="mut">${esc(i.note)}</div>`:''}
+      <div>${siteLink(i.url)}<a href="https://www.google.com/search?q=${encodeURIComponent((i.name||'')+' '+(i.organizer||'')+' 공식')}" target="_blank" rel="noopener">구글에서 검색</a></div></div>`).join('');
+    if(d.sources.length){$('src').hidden=false;$('src').innerHTML='검색에 쓰인 출처: '+d.sources.map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`).join(' · ')}
+  }catch(e){$('msg').textContent='서버에 연결하지 못했습니다: '+e}
+}
+$('f').onsubmit=e=>{e.preventDefault();run(false)};$('re').onclick=()=>run(true);
+
+// 내장 일정: [자격증, 회차, 접수시작, 접수끝, 시험시작, 시험끝, 발표]  (2026, MM.DD)
+const Y=2026;
+const SCH=[
+['정보보안산업기사','1회 필기','01.26','01.29','02.09','03.06','03.13'],['정보보안산업기사','2회 필기','05.11','05.14','05.22','06.15','06.19'],['정보보안산업기사','4회 필기','08.31','09.03','09.14','10.08','10.16'],
+['정보보안산업기사','1회 실기','03.16','03.19','04.11','04.26','05.08'],['정보보안산업기사','2회 실기','06.22','06.25','07.25','08.09','08.28'],['정보보안산업기사','4회 실기','10.19','10.22','11.14','11.29','12.18'],
+['정보통신기사','1회 필기','01.26','01.29','02.09','03.06','03.13'],['정보통신기사','2회 필기','05.11','05.14','05.22','06.15','06.19'],['정보통신기사','4회 필기','08.31','09.03','09.14','10.08','10.16'],
+['정보통신기사','1회 실기','03.16','03.19','04.11','04.26','05.08'],['정보통신기사','2회 실기','06.22','06.25','07.25','08.09','08.28'],['정보통신기사','4회 실기','10.19','10.22','11.14','11.29','12.18'],
+['네트워크관리사 2급','4회 필기','09.29','10.02','11.01','11.01','11.03'],['네트워크관리사 2급','4회 실기','11.03','11.06','12.06','12.06','12.15'],
+['리눅스마스터 1급','2602회 2차','10.05','10.16','11.14','11.14','12.04'],
+['리눅스마스터 2급','2604회 1차','10.05','10.16','10.31','10.31','11.04'],['리눅스마스터 2급','2604회 2차','10.27','11.06','12.12','12.12','12.31'],
+['정보처리기사','3회 실기','','','10.24','11.13','12.18']
+];
+const LB=['접수 시작','접수 마감','시험 시작','시험 종료','합격 발표'];
+function renderUpcoming(){
+  const now=new Date(), T=new Date(now.getFullYear(),now.getMonth(),now.getDate()), ev=[];
+  SCH.forEach(r=>{
+    for(let k=2;k<7;k++){
+      if(!r[k])continue;
+      const p=r[k].split('.'), d=new Date(Y,+p[0]-1,+p[1]);
+      if(d>=T)ev.push({d,name:r[0],round:r[1],label:LB[k-2],txt:r[k]});
+    }
+  });
+  ev.sort((a,b)=>a.d-b.d);
+  $('upcList').innerHTML=ev.length?ev.slice(0,12).map(e=>{
+    const n=Math.round((e.d-T)/864e5);
+    return `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:baseline"><b style="color:var(--ac);min-width:3.2em">${n===0?'오늘':'D-'+n}</b><span>${esc(e.name)} ${esc(e.round)}</span><span class="mut">${e.label} ${e.txt}</span></div>`;
+  }).join(''):'<span class="mut">2026년 남은 일정이 없습니다. 2027년 공고를 기다려 주세요.</span>';
+  $('upcNote').textContent='내장된 2026년 일정 기준이며 2027년 일정은 큐넷 공고(보통 11월 하순) 후 검색으로 확인하세요. 아래 검색을 쓰면 정부 지원도 함께 찾을 수 있습니다.';
+}
+renderUpcoming();
+</script></body></html>

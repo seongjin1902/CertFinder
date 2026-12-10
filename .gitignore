@@ -1,0 +1,13 @@
+
+.DS_Store
+.env
+__pycache__/
+*.log
+node_modules/
+venv/
+.venv/
+xcuserdata/
+DerivedData/
+uploads/
+*.bak
+*_backup.*
